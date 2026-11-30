@@ -1,0 +1,86 @@
+# Dependencias
+/node_modules
+/.pnp
+.pnp.js
+
+# Compilación y salida (NestJS / TypeScript)
+/dist
+/build
+*.tsbuildinfo
+
+# Variables de entorno y secretos (excepto plantillas de ejemplo)
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Prisma (cliente generado y bases de datos locales)
+/generated/prisma
+prisma/*.db
+prisma/*.db-journal
+
+# Archivos subidos localmente (configurado en main.ts)
+/uploads/*
+!/uploads/.gitkeep
+
+# Tests y cobertura (Vitest / Jest)
+/coverage
+/.nyc_output
+*.lcov
+
+# Logs y diagnósticos
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Cachés y archivos temporales
+.npm
+.eslintcache
+.stylelintcache
+.cache
+.parcel-cache
+.temp
+.tmp
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Certificados y llaves privadas locales
+*.pem
+*.key
+*.crt
+
+# IDEs y editores
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Agentes de IA locales
+/.agents
+/.claude
+/.windsurf
+skills-lock.json
+
+# Archivos del Sistema Operativo (Windows / macOS / Linux)
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini

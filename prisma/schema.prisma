@@ -1,0 +1,280 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+enum EstadoCatering {
+  PROGRAMADO
+  EN_PREPARACION
+  LISTO
+  ENTREGADO
+  CANCELADO
+}
+
+enum EstadoTarea {
+  PENDIENTE
+  EN_PROGRESO
+  COMPLETADA
+  OMITIDA
+}
+
+enum OrigenTarea {
+  CATERING
+  RUTINA_DIARIA
+  PLAN_DEL_DIA
+}
+
+// ==========================================
+// SEGURIDAD, ROLES Y PERMISOS (RBAC)
+// ==========================================
+
+/// Rol asignable (ej: Administrador, Supervisor de Calidad, Jefe de Cocina, Operario)
+model Rol {
+  id          String       @id @default(uuid(7))
+  nombre      String       @unique @db.VarChar(50) // "ADMIN", "JEFE_COCINA", etc.
+  descripcion String?      @db.VarChar(255)
+  esSistema   Boolean      @default(false) @map("es_sistema") // Previene eliminar roles base del sistema
+  activo   Boolean      @default(true) @map("activo")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  usuarios    Usuario[]
+  permisos    RolPermiso[]
+
+  @@map("roles")
+}
+
+/// Módulo o recurso del sistema
+model Modulo {
+  id          String    @id @default(uuid(7))
+  codigo      String    @unique @db.VarChar(50) // "RECEPCION_MATERIA", "COCCION_MERMA", etc.
+  nombre      String    @db.VarChar(100)
+  descripcion String?   @db.VarChar(255)
+  orden       Int       @default(0) // Orden para renderizado en el menú lateral
+  activo      Boolean   @default(true)
+
+  permisos    Permiso[]
+
+  @@map("modulos")
+}
+
+/// Catálogo de permisos granulares por módulo y acción
+model Permiso {
+  id       String       @id @default(uuid(7))
+  codigo   String       @unique @db.VarChar(100) // "RECEPCION_MATERIA_CREAR", "COCCION_MERMA_AUTORIZAR_DESVIACION"
+  nombre   String       @db.VarChar(100)
+  accion   String       @db.VarChar(50) // "VER", "CREAR", "EDITAR", "ELIMINAR", "ACCION_ESPECIAL"
+  moduloId String       @map("modulo_id")
+  activo   Boolean      @default(true)
+
+  modulo   Modulo       @relation(fields: [moduloId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  roles    RolPermiso[]
+
+  @@index([moduloId], map: "fk_permisos_modulos_idx")
+  @@map("permisos")
+}
+
+/// Tabla intermedia: Permisos asignados a cada Rol (Administrado desde Next.js)
+model RolPermiso {
+  rolId      String   @map("rol_id")
+  permisoId  String   @map("permiso_id")
+  asignadoEn DateTime @default(now()) @map("asignado_en")
+
+  rol        Rol      @relation(fields: [rolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  permiso    Permiso  @relation(fields: [permisoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([rolId, permisoId])
+  @@index([permisoId], map: "fk_rol_permiso_permiso_idx")
+  @@index([rolId], map: "fk_rol_permiso_rol_idx")
+  @@map("rol_permisos")
+}
+
+// ==========================================
+// USUARIOS Y OPERACIÓN POR ZONAS
+// ==========================================
+
+// Zonas dinámicas (Ej: Frente, Mediocampo, Defensa, Barra, etc.)
+model Zona {
+  id                 String                   @id @default(uuid(7))
+  nombre             String                   @unique
+  orden              Int                      @default(0)
+  activa             Boolean                  @default(true)
+
+  usuarios           Usuario[]
+  plantillasCatering PlantillaTareaCatering[]
+  plantillasRutina   PlantillaRutinaDiaria[]
+  planesDelDia       PlanDelDia[]
+  tareas             TareaZona[]
+
+  creadoEn           DateTime                 @default(now()) @map("creado_en")
+  actualizadoEn      DateTime                 @updatedAt @map("actualizado_en")
+
+  @@index([activa, orden])
+  @@map("zonas")
+}
+
+// Usuarios del sistema: ejecutan tareas, crean registros y tienen Rol asignado
+model Usuario {
+  id               String           @id @default(uuid(7))
+  nombre           String
+  ssn              String           @unique
+  telefono         String?
+  pin              String           @unique
+  activo           Boolean          @default(true)
+
+  rolId            String           @map("rol_id")
+  rol              Rol              @relation(fields: [rolId], references: [id], onDelete: Restrict)
+
+  zonaPorDefectoId String?          @map("zona_por_defecto_id")
+  zonaPorDefecto   Zona?            @relation(fields: [zonaPorDefectoId], references: [id], onDelete: SetNull)
+
+  tareasEjecutadas TareaZona[]      @relation("TareaEjecutadaPor")
+  pedidosCreados   PedidoCatering[] @relation("PedidoCreadoPor")
+  planesCreados    PlanDelDia[]     @relation("PlanCreadoPor")
+
+  creadoEn         DateTime         @default(now()) @map("creado_en")
+  actualizadoEn    DateTime         @updatedAt @map("actualizado_en")
+
+  @@index([rolId])
+  @@map("usuarios")
+}
+
+// Plantilla base que precarga los pasos en el formulario "Programar catering"
+model PlantillaTareaCatering {
+  id               String      @id @default(uuid(7))
+  titulo           String
+  minutosAntes     Int         @map("minutos_antes")
+  orden            Int
+  activa           Boolean     @default(true)
+
+  zonaPorDefectoId String      @map("zona_por_defecto_id")
+  zonaPorDefecto   Zona        @relation(fields: [zonaPorDefectoId], references: [id], onDelete: Restrict)
+
+  tareas           TareaZona[]
+
+  creadoEn         DateTime    @default(now()) @map("creado_en")
+  actualizadoEn    DateTime    @updatedAt @map("actualizado_en")
+
+  @@index([activa, orden])
+  @@map("plantilla_tarea_catering")
+}
+
+// Pedido de catering programado
+model PedidoCatering {
+  id            String         @id @default(uuid(7))
+  nombreCliente String         @map("nombre_cliente")
+  fechaServicio DateTime       @db.Date @map("fecha_servicio")
+  horaSalida    DateTime       @map("hora_salida")
+  estado        EstadoCatering @default(PROGRAMADO)
+  notas         String?
+
+  creadoPorId   String?        @map("creado_por_id")
+  creadoPor     Usuario?       @relation("PedidoCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  tareas        TareaZona[]
+
+  creadoEn      DateTime       @default(now()) @map("creado_en")
+  actualizadoEn DateTime       @updatedAt @map("actualizado_en")
+
+  @@index([fechaServicio, estado])
+  @@index([horaSalida, estado])
+  @@map("pedidos_catering")
+}
+
+// Plantilla de configuración para la pestaña "Rutina diaria"
+model PlantillaRutinaDiaria {
+  id            String      @id @default(uuid(7))
+  titulo        String
+  descripcion   String?
+  horaInicio    String      @map("hora_inicio")
+  horaFin       String      @map("hora_fin")
+  orden         Int         @default(0)
+  activa        Boolean     @default(true)
+
+  zonaId        String      @map("zona_id")
+  zona          Zona        @relation(fields: [zonaId], references: [id], onDelete: Restrict)
+
+  tareas        TareaZona[]
+
+  creadoEn      DateTime    @default(now()) @map("creado_en")
+  actualizadoEn DateTime    @updatedAt @map("actualizado_en")
+
+  @@index([activa, zonaId, horaInicio])
+  @@map("plantilla_rutina_diaria")
+}
+
+// Tareas puntuales del "Plan del día" (Hoy o Mañana)
+model PlanDelDia {
+  id            String     @id @default(uuid(7))
+  fechaServicio DateTime   @db.Date @map("fecha_servicio")
+  titulo        String
+  horaLimite    DateTime?  @map("hora_limite")
+
+  zonaId        String     @map("zona_id")
+  zona          Zona       @relation(fields: [zonaId], references: [id], onDelete: Restrict)
+
+  creadoPorId   String?    @map("creado_por_id")
+  creadoPor     Usuario?   @relation("PlanCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  tareaZona     TareaZona?
+
+  creadoEn      DateTime   @default(now()) @map("creado_en")
+  actualizadoEn DateTime   @updatedAt @map("actualizado_en")
+
+  @@index([fechaServicio, zonaId])
+  @@map("plan_del_dia")
+}
+
+// Tabla maestra de detalle general por zona
+model TareaZona {
+  id                String                 @id @default(uuid(7))
+
+  // 1. Ubicación y origen
+  fechaServicio     DateTime               @db.Date @map("fecha_servicio")
+  origen            OrigenTarea
+
+  zonaId            String                 @map("zona_id")
+  zona              Zona                   @relation(fields: [zonaId], references: [id], onDelete: Restrict)
+
+  // 2. Detalle de la tarea y tiempos programados
+  titulo            String
+  horaInicio        DateTime?              @map("hora_inicio")
+  horaLimite        DateTime?              @map("hora_limite")
+  minutosAntes      Int?                   @map("minutos_antes")
+  orden             Int                    @default(0)
+
+  // 3. Ejecución y auditoría
+  estado            EstadoTarea            @default(PENDIENTE)
+  ejecutadaEn       DateTime?              @map("ejecutada_en")
+  ejecutadaPorId    String?                @map("ejecutada_por_id")
+  ejecutadaPor      Usuario?               @relation("TareaEjecutadaPor", fields: [ejecutadaPorId], references: [id], onDelete: SetNull)
+
+  // 4. Relaciones opcionales según el origen
+  pedidoCateringId    String?                 @map("pedido_catering_id")
+  pedidoCatering      PedidoCatering?         @relation(fields: [pedidoCateringId], references: [id], onDelete: Cascade)
+
+  plantillaCateringId String?                 @map("plantilla_catering_id")
+  plantillaCatering   PlantillaTareaCatering? @relation(fields: [plantillaCateringId], references: [id], onDelete: SetNull)
+
+  plantillaRutinaId   String?                 @map("plantilla_rutina_id")
+  plantillaRutina     PlantillaRutinaDiaria?  @relation(fields: [plantillaRutinaId], references: [id], onDelete: SetNull)
+
+  planDelDiaId        String?                 @unique @map("plan_del_dia_id")
+  planDelDia          PlanDelDia?             @relation(fields: [planDelDiaId], references: [id], onDelete: Cascade)
+
+  creadoEn          DateTime               @default(now()) @map("creado_en")
+  actualizadoEn     DateTime               @updatedAt @map("actualizado_en")
+
+  @@unique([plantillaRutinaId, fechaServicio])
+  @@index([fechaServicio, zonaId, estado, horaLimite])
+  @@index([ejecutadaEn, ejecutadaPorId])
+  @@map("tareas_zona")
+}
