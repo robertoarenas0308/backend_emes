@@ -18,6 +18,9 @@ export class AuthService {
       secure: isCrossSite || process.env.NODE_ENV === 'production',
       sameSite: (isCrossSite ? 'none' : 'lax') as 'none' | 'lax',
       path: '/',
+      ...(process.env.COOKIE_DOMAIN
+        ? { domain: process.env.COOKIE_DOMAIN }
+        : {}),
     };
   }
 
