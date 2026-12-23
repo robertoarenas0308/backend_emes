@@ -48,3 +48,17 @@ export const actualizarZonaTareaSchema = z.object({
 export class ActualizarZonaTareaDto extends createZodDto(
   actualizarZonaTareaSchema,
 ) {}
+
+export const actualizarHoraLimiteTareaSchema = z.object({
+  horaLimite: z
+    .string()
+    .nullable()
+    .meta({
+      description: 'Nueva hora límite en formato ISO 8601 o null para quitarla',
+      example: '2026-12-23T14:00:00.000Z',
+    }),
+});
+
+export class ActualizarHoraLimiteTareaDto extends createZodDto(
+  actualizarHoraLimiteTareaSchema,
+) {}

@@ -344,3 +344,26 @@ export function TareaZonaResumenUsuarios() {
     UseInterceptors(ResponseInterceptor),
   );
 }
+
+export function TareaZonaActualizarHoraLimite() {
+  return applyDecorators(
+    UseGuards(JwtAuthGuard),
+    ApiCookieAuth('access_token_emes'),
+    HttpCode(HttpStatus.OK),
+    ApiOperation({
+      summary: 'Actualizar hora límite de una tarea operativa',
+      description:
+        'Actualiza la hora límite de una TareaZona (y su PlanDelDia asociado si existe).',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID (UUID) de la tarea de zona',
+      example: '01936c8a-0000-7000-8000-000000000001',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Hora límite actualizada exitosamente',
+    }),
+    UseInterceptors(ResponseInterceptor),
+  );
+}
