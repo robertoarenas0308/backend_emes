@@ -1285,6 +1285,7 @@ export const RolScalarFieldEnum = {
   nombre: 'nombre',
   descripcion: 'descripcion',
   esSistema: 'esSistema',
+  activo: 'activo',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

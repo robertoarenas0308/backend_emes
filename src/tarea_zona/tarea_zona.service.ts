@@ -856,4 +856,35 @@ export class TareaZonaService {
 
     return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
   }
+
+  async actualizarHoraLimite(id: string, horaLimiteStr: string | null) {
+    const tarea = await this.prisma.tareaZona.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        planDelDiaId: true,
+      },
+    });
+
+    if (!tarea) {
+      throw new NotFoundException(`La tarea con ID #${id} no existe`);
+    }
+
+    const horaLimiteDate = horaLimiteStr ? dayjs(horaLimiteStr).toDate() : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (tarea.planDelDiaId) {
+        await tx.planDelDia.update({
+          where: { id: tarea.planDelDiaId },
+          data: { horaLimite: horaLimiteDate },
+        });
+      }
+
+      return tx.tareaZona.update({
+        where: { id },
+        data: { horaLimite: horaLimiteDate },
+        include: TAREA_ZONA_INCLUDE,
+      });
+    });
+  }
 }

@@ -13,6 +13,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { PaginateDto } from '../common/dto/pagination.dto.js';
 import {
+  TareaZonaActualizarHoraLimite,
   TareaZonaActualizarZona,
   TareaZonaBuscarTodos,
   TareaZonaCompletar,
@@ -33,7 +34,10 @@ import {
   GenerarRutinaDiariaDto,
   TableroTareaZonaDto,
 } from './dto/create-tarea_zona.dto.js';
-import { ActualizarZonaTareaDto } from './dto/update-tarea_zona.dto.js';
+import {
+  ActualizarHoraLimiteTareaDto,
+  ActualizarZonaTareaDto,
+} from './dto/update-tarea_zona.dto.js';
 import { TareaZonaService } from './tarea_zona.service.js';
 
 @ApiTags('tarea_zona')
@@ -133,5 +137,14 @@ export class TareaZonaController {
     @Body() dto: ActualizarZonaTareaDto,
   ) {
     return this.tareaZonaService.actualizarZona(id, dto.zonaId);
+  }
+
+  @Patch(':id/hora-limite')
+  @TareaZonaActualizarHoraLimite()
+  actualizarHoraLimite(
+    @Param('id') id: string,
+    @Body() dto: ActualizarHoraLimiteTareaDto,
+  ) {
+    return this.tareaZonaService.actualizarHoraLimite(id, dto.horaLimite);
   }
 }
